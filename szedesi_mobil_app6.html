@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📱 Szedési Alkalmazás</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.4/html5-qrcode.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #f5f5f2; color: #1a1a18; min-height: 100vh; padding: 1rem; }
+.container { max-width: 100%; }
+.header { background: #2d7a3a; color: #fff; padding: 1rem; border-radius: 12px; margin-bottom: 1rem; text-align: center; }
+.header h1 { font-size: 20px; margin: 0; }
+.card { background: #fff; border-radius: 12px; border: 1px solid #e0ddd5; padding: 1.5rem; margin-bottom: 1rem; }
+.drop-zone { border: 2px dashed #c8e6c9; border-radius: 10px; padding: 2rem 1rem; text-align: center; cursor: pointer; background: #f1f8f1; margin-bottom: 1rem; }
+.drop-zone:hover { background: #dceedd; }
+.drop-zone input { display: none; }
+.drop-icon { font-size: 32px; margin-bottom: 8px; }
+.drop-label { font-size: 14px; font-weight: 500; }
+.drop-sub { font-size: 12px; color: #7a7870; margin-top: 6px; }
+.info { background: #f1f8f1; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; display: none; }
+.info.show { display: block; }
+.sheet-select { margin-bottom: 1rem; display: none; }
+.sheet-select.show { display: block; }
+.sheet-select label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 0.5rem; }
+.sheet-select select { width: 100%; padding: 0.75rem; border: 1px solid #e0ddd5; border-radius: 8px; font-size: 13px; }
+.excel-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 1rem; display: none; }
+.excel-table.show { display: table; }
+.excel-table th { padding: 8px 10px; background: #f9f8f5; border: 1px solid #e0ddd5; font-weight: 500; }
+.excel-table td { padding: 6px 10px; border: 1px solid #f0ede4; }
+.btn-primary { width: 100%; padding: 12px; background: #2d7a3a; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; margin-bottom: 0.5rem; }
+.btn-primary:hover { background: #236030; }
+.picking-mode { display: none; position: fixed; inset: 0; background: #fff; z-index: 2000; flex-direction: column; }
+.picking-mode.active { display: flex; }
+.picking-header { background: #2d7a3a; color: #fff; padding: 1rem; display: flex; justify-content: space-between; align-items: center; }
+.picking-header h2 { margin: 0; font-size: 18px; }
+.picking-back-btn { background: transparent; border: none; color: #fff; font-size: 28px; cursor: pointer; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+.picking-content { flex: 1; overflow-y: auto; padding: 1rem; }
+.picking-store-select { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
+.picking-store-btn { padding: 1.5rem 1rem; background: #f1f8f1; border: 2px solid #c8e6c9; border-radius: 8px; cursor: pointer; text-align: center; font-weight: 500; font-size: 13px; }
+.picking-store-btn:hover { background: #dceedd; }
+.picking-store-btn.active { background: #2d7a3a; color: #fff; border-color: #2d7a3a; }
+.picking-area { display: none; }
+.picking-area.active { display: block; }
+.current-store { background: #2d7a3a; color: #fff; padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; }
+.current-store-label { font-size: 12px; color: #c8e6c9; }
+.current-store-name { font-size: 18px; font-weight: 500; margin-top: 0.25rem; }
+.input-group { margin-bottom: 1rem; }
+.input-group label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 0.5rem; }
+.input-group input { width: 100%; padding: 12px; border: 1px solid #c8e6c9; border-radius: 8px; font-size: 14px; }
+.input-group input:focus { outline: none; border-color: #2d7a3a; box-shadow: 0 0 0 3px rgba(45, 122, 58, 0.1); }
+.camera-btn { background: #1a5c8a; color: #fff; padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; width: 100%; }
+.camera-btn:hover { background: #0d3d5c; }
+#cameraContainer { display: none; width: 100%; margin-bottom: 1rem; border-radius: 8px; overflow: hidden; background: #000; }
+#cameraContainer.active { display: block; }
+.barcode-result { background: #f1f8f1; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; display: none; border-left: 4px solid #2d7a3a; }
+.barcode-result.show { display: block; }
+.barcode-result.error { background: #fff3e0; border-left-color: #d97706; }
+.result-label { font-size: 12px; color: #7a7870; margin-bottom: 0.5rem; }
+.result-value { font-size: 15px; font-weight: 500; }
+.qty-section { display: none; margin-bottom: 1rem; }
+.qty-section.active { display: block; }
+.qty-input { width: 100%; padding: 12px; border: 2px solid #2d7a3a; border-radius: 8px; font-size: 18px; font-weight: 500; text-align: center; margin-bottom: 0.5rem; }
+.qty-btn { width: 100%; padding: 12px; background: #2d7a3a; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; }
+.qty-btn:hover { background: #236030; }
+.summary { background: #f9f8f5; border-radius: 8px; padding: 1rem; margin-top: 1.5rem; display: none; }
+.summary.show { display: block; }
+.summary-title { font-size: 13px; font-weight: 500; margin-bottom: 1rem; }
+.summary-item { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; border-bottom: 1px solid #e0ddd5; }
+.summary-item:last-child { border-bottom: none; }
+.summary-item-code { font-size: 12px; font-weight: 500; }
+.summary-item-name { font-size: 11px; color: #7a7870; margin-top: 2px; }
+.summary-badge { background: #2d7a3a; color: #fff; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+.picking-table { width: 100%; font-size: 11px; border-collapse: collapse; margin-top: 1rem; }
+.picking-table th { padding: 6px; background: #f9f8f5; border: 1px solid #e0ddd5; font-weight: 500; position: sticky; top: 0; }
+.picking-table td { padding: 6px; border: 1px solid #f0ede4; }
+.picking-table tr:hover { background: #fafaf8; }
+.status-bar { background: #1a1a18; color: #ccc; font-size: 11px; padding: 0.5rem; text-align: center; margin-top: 1rem; border-radius: 8px; }
+.status-bar.done { background: #2d7a3a; color: #fff; }
+
+/* Lebegő gomb (FAB) */
+.floating-btn {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #2d7a3a;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  font-size: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(45, 122, 58, 0.3);
+  z-index: 100;
+  transition: all 0.3s;
+}
+
+.floating-btn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 16px rgba(45, 122, 58, 0.4);
+}
+
+.floating-btn:active {
+  transform: scale(0.95);
+}
+
+.floating-btn.hidden {
+  display: none;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📱 Szedési Alkalmazás</h1>
+</div>
+
+<div class="card" id="readerCard">
+  <h2 style="font-size: 16px; margin-bottom: 1rem;">📂 Excel fájl betöltése</h2>
+  
+  <div class="drop-zone" id="dropZone">
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+    <div class="drop-icon">📊</div>
+    <div class="drop-label">Húzd ide a szedési listát</div>
+    <div class="drop-sub">.xlsx, .xls vagy .csv</div>
+  </div>
+
+  <div class="info" id="fileInfo">
+    <strong id="fileName"></strong><br>
+    <small id="fileStats"></small>
+  </div>
+
+  <button class="btn-primary" id="startPickingBtn" style="display: none; margin-bottom: 1rem;">🛒 SZEDÉS INDÍTÁSA</button>
+
+  <div class="sheet-select" id="sheetSelect">
+    <label>Lap kiválasztása:</label>
+    <select id="sheetDropdown" onchange="loadSheet()"></select>
+  </div>
+
+  <div style="overflow-x: auto; margin-bottom: 1rem;">
+    <table class="excel-table" id="excelTable">
+      <thead id="tableHead"></thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="picking-mode" id="pickingMode">
+  <div class="picking-header">
+    <h2>🛒 Szedés</h2>
+    <button class="picking-back-btn" onclick="exitPicking()">✕</button>
+  </div>
+  <div class="picking-content">
+    <div id="storeSelection">
+      <p style="font-size: 14px; font-weight: 500; margin-bottom: 1rem;">Válassz üzletet:</p>
+      <div class="picking-store-select" id="storeButtons"></div>
+    </div>
+
+    <div id="pickingArea" class="picking-area">
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
+        <div class="current-store" style="flex: 1;">
+          <div class="current-store-label">Üzlet:</div>
+          <div class="current-store-name" id="currentStore"></div>
+        </div>
+        <button class="btn-primary" onclick="backToStoreSelect()" style="flex: 0.3; margin: 0; padding: 0.5rem;">↩</button>
+      </div>
+
+      <button class="camera-btn" id="cameraBtnToggle" onclick="toggleCamera()">📷 Kamera (opcionális)</button>
+      <div style="font-size: 11px; color: #7a7870; margin-bottom: 1rem; text-align: center;">
+        Mobil böngészőben működik jobban. Asztali gépen: direkt cikkszám begépelés.
+      </div>
+
+      <div id="cameraContainer"></div>
+
+      <div class="input-group">
+        <input type="text" id="barcodeInput" placeholder="📱 Vonalkód..." autocomplete="off" style="font-size: 16px; padding: 14px;">
+      </div>
+
+      <div class="barcode-result" id="barcodeResult"></div>
+
+      <div class="qty-section" id="qtySection">
+        <label style="font-size: 13px; font-weight: 500; margin-bottom: 0.5rem; display: block;">Darabszám:</label>
+        <input type="number" id="qtyInput" placeholder="0" min="0" step="1" class="qty-input">
+        <button class="qty-btn" onclick="submitQty()">✓ Oké</button>
+      </div>
+
+      <div style="margin-top: 1.5rem; border-top: 2px solid #e0ddd5; padding-top: 1rem;">
+        <div style="font-size: 13px; font-weight: 500; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
+          <span>Szedési lista:</span>
+          <button class="btn-primary" id="completeStoreBtn" onclick="completeStore()" style="width: auto; padding: 6px 12px; font-size: 11px; display: none;">✓ Üzlet kész</button>
+        </div>
+        <div style="overflow-x: auto; max-height: 250px; overflow-y: auto; border: 1px solid #e0ddd5; border-radius: 8px;">
+          <table class="picking-table" id="pickingTable">
+            <thead>
+              <tr>
+                <th style="text-align: left; width: 50px;">Cikk</th>
+                <th style="text-align: left; flex: 1;">Megnevezés</th>
+                <th style="text-align: center; width: 50px; background: #ffd54f; color: #000;">Kell</th>
+                <th style="text-align: center; width: 50px; background: #c8e6c9; color: #000;">Van</th>
+              </tr>
+            </thead>
+            <tbody id="pickingTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="summary" id="summary">
+        <div class="summary-title">Szedett termékek:</div>
+        <div id="summaryItems"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="status-bar" id="statusBar">Készültség: 0 / 0</div>
+
+<!-- Lebegő gomb -->
+<button id="floatingBtn" class="floating-btn hidden" onclick="handleFloatingBtn()">📷</button>
+
+<!-- Kamera engedélykérés modal -->
+<div id="cameraPermissionModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 3000; align-items: center; justify-content: center;">
+  <div style="background: #fff; border-radius: 12px; padding: 2rem; max-width: 90%; text-align: center;">
+    <h2 style="margin: 0 0 1rem; font-size: 18px;">📷 Kamera hozzáférés</h2>
+    <p style="color: #7a7870; margin: 0 0 1rem; font-size: 14px;">
+      A vonalkód-olvasáshoz a program igényli a kamera hozzáférést. Ez biztonságos és csak a szedéshez szükséges.
+    </p>
+    <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+      <button onclick="allowCamera()" style="flex: 1; padding: 12px; background: #2d7a3a; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-weight: 500;">✓ Engedélyez</button>
+      <button onclick="denyCamera()" style="flex: 1; padding: 12px; background: #e0ddd5; color: #1a1a18; border: none; border-radius: 8px; cursor: pointer; font-weight: 500;">✕ Most nem</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentWorkbook = null;
+let sheets = [];
+let cameraScanner = null;
+let cameraActive = false;
+let cameraPermissionAsked = false;
+
+let pickingState = {
+  selectedStore: null,
+  selectedStoreCol: null,
+  currentProduct: null,
+  picked: {},
+  headers: [],
+  data: []
+};
+
+// Kamera engedély betöltése csak ha már volt engedélykérés
+if (localStorage.getItem('cameraPermissionAsked') === 'true') {
+  cameraPermissionAsked = true;
+}
+
+// FILE UPLOAD
+document.getElementById('dropZone').addEventListener('click', () => document.getElementById('fileInput').click());
+document.getElementById('dropZone').addEventListener('dragover', (e) => {
+  e.preventDefault();
+  document.getElementById('dropZone').style.background = '#dceedd';
+});
+document.getElementById('dropZone').addEventListener('dragleave', () => {
+  document.getElementById('dropZone').style.background = '#f1f8f1';
+});
+document.getElementById('dropZone').addEventListener('drop', (e) => {
+  e.preventDefault();
+  document.getElementById('dropZone').style.background = '#f1f8f1';
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      currentWorkbook = XLSX.read(e.target.result, { type: 'array' });
+      sheets = currentWorkbook.SheetNames;
+      
+      document.getElementById('fileName').textContent = file.name;
+      document.getElementById('fileStats').textContent = `${sheets.length} lap`;
+      document.getElementById('fileInfo').classList.add('show');
+
+      if (sheets.length > 1) {
+        const select = document.getElementById('sheetDropdown');
+        select.innerHTML = '';
+        sheets.forEach((name, i) => {
+          const opt = document.createElement('option');
+          opt.value = i;
+          opt.textContent = name;
+          select.appendChild(opt);
+        });
+        document.getElementById('sheetSelect').classList.add('show');
+      }
+      
+      loadSheet();
+    } catch (err) {
+      alert('Hiba: ' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function loadSheet() {
+  const sheetIdx = parseInt(document.getElementById('sheetDropdown')?.value || 0);
+  const worksheet = currentWorkbook.Sheets[sheets[sheetIdx]];
+  const data = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+  if (data.length === 0) {
+    alert('A lap üres!');
+    return;
+  }
+
+  pickingState.headers = Object.keys(data[0]);
+  pickingState.data = data;
+  pickingState.picked = {};
+
+  const tableHead = document.getElementById('tableHead');
+  tableHead.innerHTML = '';
+  const headerRow = document.createElement('tr');
+  pickingState.headers.forEach(h => {
+    const th = document.createElement('th');
+    th.textContent = h;
+    headerRow.appendChild(th);
+  });
+  tableHead.appendChild(headerRow);
+
+  const tableBody = document.getElementById('tableBody');
+  tableBody.innerHTML = '';
+  data.forEach(row => {
+    const tr = document.createElement('tr');
+    pickingState.headers.forEach(h => {
+      const td = document.createElement('td');
+      td.textContent = String(row[h] || '').substring(0, 50);
+      tr.appendChild(td);
+    });
+    tableBody.appendChild(tr);
+  });
+
+  document.getElementById('excelTable').classList.add('show');
+  document.getElementById('startPickingBtn').style.display = 'block';
+}
+
+document.getElementById('startPickingBtn').addEventListener('click', startPicking);
+
+function startPicking() {
+  document.getElementById('pickingMode').classList.add('active');
+  if (!pickingState.completedStores) {
+    pickingState.completedStores = new Set();
+  }
+  renderStores();
+  updateStatus();
+}
+
+function renderStores() {
+  const storeNames = [];
+  pickingState.headers.forEach((h, colIdx) => {
+    const lc = h.toLowerCase();
+    if (!lc.includes('cikk') && !lc.includes('megnevez') && !lc.includes('product') && !lc.includes('name')) {
+      storeNames.push({ name: h, colIdx: colIdx });
+    }
+  });
+
+  const storeButtons = document.getElementById('storeButtons');
+  storeButtons.innerHTML = '';
+  storeNames.forEach((store, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'picking-store-btn';
+    btn.textContent = store.name;
+    btn.onclick = () => selectStore(store.name, store.colIdx);
+    storeButtons.appendChild(btn);
+  });
+}
+
+function selectStore(store, colIdx) {
+  pickingState.selectedStore = store;
+  pickingState.selectedStoreCol = colIdx;
+
+  document.querySelectorAll('.picking-store-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+
+  document.getElementById('currentStore').textContent = store;
+  document.getElementById('storeSelection').style.display = 'none';
+  document.getElementById('pickingArea').classList.add('active');
+  renderPickingTable();
+  document.getElementById('barcodeInput').focus();
+  updateFloatingBtn();
+}
+
+function toggleCamera() {
+  if (cameraActive) {
+    stopCamera();
+  } else {
+    // Engedélykérés modal csak akkor, ha még nem kértük
+    if (!cameraPermissionAsked) {
+      document.getElementById('cameraPermissionModal').style.display = 'flex';
+    } else {
+      // Már volt engedélykérés, próbáljuk meg
+      startCamera();
+    }
+  }
+}
+
+function allowCamera() {
+  document.getElementById('cameraPermissionModal').style.display = 'none';
+  cameraPermissionAsked = true;
+  localStorage.setItem('cameraPermissionAsked', 'true');
+  
+  // Valódi rendszer engedélykérés a böngésztől
+  navigator.mediaDevices.getUserMedia({ 
+    video: { 
+      facingMode: 'environment',
+      width: { ideal: 1280 },
+      height: { ideal: 720 }
+    } 
+  })
+    .then((stream) => {
+      // Stream lezárása - csak az engedélyt szerettük volna kérni
+      stream.getTracks().forEach(track => track.stop());
+      console.log('✓ Kamera engedély megadva');
+      // Most már van engedély, indíthatjuk a szkenert
+      startCamera();
+    })
+    .catch((err) => {
+      cameraPermissionAsked = true;
+      localStorage.setItem('cameraPermissionAsked', 'false');
+      
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        alert('❌ Kamera engedély megtagadva.\n\n📱 Mobil: Beállítások → Alkalmazások → Böngésző → Kamera → Engedélyez\n\n💻 Asztali: Böngésző cím mezője mellett → 🔒 → Kamera → Engedélyez\n\nUtána frissítsd az oldalt!');
+      } else if (err.name === 'NotFoundError' || err.name === 'EnumerateDevicesError') {
+        alert('❌ Nincs elérhető kamera az eszközön.');
+      } else {
+        alert('❌ Kamera hiba: ' + err.name + '\n' + err.message);
+      }
+    });
+}
+
+function denyCamera() {
+  document.getElementById('cameraPermissionModal').style.display = 'none';
+  cameraPermissionAsked = true;
+  localStorage.setItem('cameraPermissionAsked', 'false');
+  alert('Rendben. A vonalkód-olvasást majd kézi cikkszám beírásával tudod helyettesíteni.');
+}
+
+function startCamera() {
+  const container = document.getElementById('cameraContainer');
+  container.classList.add('active');
+  
+  // Keskeny sáv a szkeneléshez
+  let videoElement = document.getElementById('cameraVideo');
+  if (!videoElement) {
+    videoElement = document.createElement('video');
+    videoElement.id = 'cameraVideo';
+    videoElement.autoplay = true;
+    videoElement.playsinline = true;
+    videoElement.style.width = '100%';
+    videoElement.style.height = '120px';
+    videoElement.style.objectFit = 'cover';
+    videoElement.style.backgroundColor = '#000';
+    videoElement.style.display = 'block';
+    videoElement.style.borderRadius = '8px';
+    container.appendChild(videoElement);
+  }
+
+  // getUserMedia a kamera streamhez
+  navigator.mediaDevices.getUserMedia({
+    video: {
+      facingMode: { ideal: 'environment' },
+      width: { ideal: 1280 },
+      height: { ideal: 720 }
+    },
+    audio: false
+  })
+  .then((stream) => {
+    videoElement.srcObject = stream;
+    cameraScanner = { stream: stream, video: videoElement };
+    cameraActive = true;
+    document.getElementById('cameraBtnToggle').textContent = '📷 Leállítás';
+    
+    // Vonalkód szkenelés megkezdése
+    startBarcodeScanning(videoElement);
+  })
+  .catch((err) => {
+    console.error('Kamera hiba:', err);
+    alert('❌ Kamera hiba!\n\n⚠️ HTTPS vagy LOCALHOST szükséges!\n\nPython: python -m http.server 8000');
+    stopCamera();
+  });
+}
+
+function startBarcodeScanning(videoElement) {
+  // Canvas az alkalmazkodáshoz
+  let canvas = document.getElementById('scanCanvas');
+  if (!canvas) {
+    canvas = document.createElement('canvas');
+    canvas.id = 'scanCanvas';
+    canvas.style.display = 'none';
+    document.body.appendChild(canvas);
+  }
+
+  const ctx = canvas.getContext('2d');
+  let lastDetected = 0;
+  
+  const scanFrame = () => {
+    if (!cameraActive) return;
+
+    canvas.width = videoElement.videoWidth;
+    canvas.height = videoElement.videoHeight;
+
+    ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+
+    // Quagga szkenelés a canvas-ből
+    Quagga.decodeSingle({
+      src: canvas,
+      numOfWorkers: 2,
+      inputStream: {
+        size: 800,
+        singleChannel: false
+      },
+      decoder: {
+        readers: [
+          'code_128_reader',
+          'ean_reader',
+          'ean_8_reader',
+          'code_39_reader',
+          'upc_reader'
+        ]
+      }
+    }, (result) => {
+      const now = Date.now();
+      if (result && result.codeResult && (now - lastDetected) > 1000) {
+        const barcode = result.codeResult.code;
+        console.log('✓ Vonalkód:', barcode);
+        
+        document.getElementById('barcodeInput').value = barcode;
+        processBarcodeInput();
+        stopCamera();
+        lastDetected = now;
+      }
+    });
+
+    requestAnimationFrame(scanFrame);
+  };
+
+  scanFrame();
+}
+
+function stopCamera() {
+  if (cameraActive && cameraScanner && cameraScanner.stream) {
+    // Stream lezárása
+    cameraScanner.stream.getTracks().forEach(track => track.stop());
+  }
+  
+  const container = document.getElementById('cameraContainer');
+  container.classList.remove('active');
+  
+  // Video elem eltávolítása
+  const video = document.getElementById('cameraVideo');
+  if (video) {
+    video.remove();
+  }
+  
+  cameraActive = false;
+  document.getElementById('cameraBtnToggle').textContent = '📷 Kamera vonalkód-olvasó';
+}
+
+document.getElementById('barcodeInput').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') processBarcodeInput();
+});
+
+function processBarcodeInput() {
+  const barcode = document.getElementById('barcodeInput').value.trim();
+  
+  if (!barcode) {
+    showResult('Cikkszám:', false);
+    return;
+  }
+
+  // Cikkszám kinyerése a vonalkódból
+  let cikkszam = barcode;
+  let vonalkodTipus = 'EAN/UPC'; // Default
+  
+  if (barcode.length >= 6) {
+    // CODE 128: utolsó 5 számjegy a cikkszám
+    if (barcode.length >= 12 && barcode.startsWith('128')) {
+      cikkszam = barcode.slice(-5);
+      vonalkodTipus = 'CODE 128';
+    } 
+    // EAN/UPC: utolsó 6 számjegyből az utolsót elhagyva
+    else {
+      cikkszam = barcode.slice(-6, -1);
+      vonalkodTipus = 'EAN';
+    }
+  } else if (barcode.length > 1) {
+    cikkszam = barcode.slice(0, -1);
+  }
+
+  console.log(`${vonalkodTipus} - Vonalkód: ${barcode} → Cikkszám: ${cikkszam}`);
+
+  const cikkCol = pickingState.headers.findIndex(h => h.toLowerCase().includes('cikk'));
+  const productIdx = pickingState.data.findIndex(row => 
+    String(row[pickingState.headers[cikkCol]]).trim() === cikkszam
+  );
+
+  if (productIdx < 0) {
+    showResult(`Nem találom: ${cikkszam}`, false);
+    document.getElementById('barcodeInput').value = '';
+    return;
+  }
+
+  pickingState.currentProduct = pickingState.data[productIdx];
+  pickingState.currentProductIdx = productIdx;
+  
+  const nevCol = pickingState.headers.findIndex(h => 
+    h.toLowerCase().includes('megnevez') || h.toLowerCase().includes('név')
+  );
+  const nev = nevCol >= 0 ? pickingState.currentProduct[pickingState.headers[nevCol]] : 'Termék';
+  
+  showResult(`✓ ${cikkszam}<br>${nev}`, true);
+  
+  // Automatikus sornavigáció
+  scrollToRow(productIdx);
+  
+  // Szedendő mennyiség előkészítése
+  const szedendo = String(pickingState.currentProduct[pickingState.headers[pickingState.selectedStoreCol]] || '').trim();
+  
+  document.getElementById('qtySection').classList.add('active');
+  document.getElementById('qtyInput').value = szedendo; // Auto-fill
+  document.getElementById('qtyInput').select();
+  document.getElementById('qtyInput').focus();
+  document.getElementById('barcodeInput').value = '';
+  
+  // Lebegő gomb aktiválása (elfogadáshoz)
+  updateFloatingBtn();
+}
+
+function showResult(msg, ok) {
+  const result = document.getElementById('barcodeResult');
+  result.innerHTML = `<div class="result-label">${ok ? '✓ Siker' : '✗ Hiba'}</div><div class="result-value">${msg}</div>`;
+  result.classList.add('show');
+  result.classList.toggle('error', !ok);
+}
+
+document.getElementById('qtyInput').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') submitQty();
+});
+
+function submitQty() {
+  const qty = parseInt(document.getElementById('qtyInput').value || 0);
+  
+  if (qty <= 0) {
+    showResult('0-nál nagyobb szám!', false);
+    document.getElementById('qtyInput').focus();
+    return;
+  }
+
+  const cikkCol = pickingState.headers.findIndex(h => h.toLowerCase().includes('cikk'));
+  const cikk = String(pickingState.currentProduct[pickingState.headers[cikkCol]]).trim();
+  
+  pickingState.picked[cikk] = qty;
+  
+  showResult(`✓ ${qty} db szedve`, true);
+
+  setTimeout(() => {
+    document.getElementById('qtySection').classList.remove('active');
+    document.getElementById('barcodeInput').value = '';
+    document.getElementById('qtyInput').value = '';
+    document.getElementById('barcodeResult').classList.remove('show');
+    pickingState.currentProduct = null;
+    renderPickingTable();
+    updateStatus();
+    document.getElementById('barcodeInput').focus();
+  }, 800);
+}
+
+function renderPickingTable() {
+  const cikkCol = pickingState.headers.findIndex(h => h.toLowerCase().includes('cikk'));
+  const nevCol = pickingState.headers.findIndex(h => h.toLowerCase().includes('megnevez') || h.toLowerCase().includes('név'));
+  const storeCol = pickingState.selectedStoreCol;
+
+  const body = document.getElementById('pickingTableBody');
+  body.innerHTML = '';
+
+  let allComplete = true;
+
+  pickingState.data.forEach((row, idx) => {
+    const szedendo = String(row[pickingState.headers[storeCol]] || '').trim();
+    if (!szedendo || parseFloat(szedendo) === 0) return;
+
+    const tr = document.createElement('tr');
+    
+    const cikkCell = document.createElement('td');
+    cikkCell.textContent = row[pickingState.headers[cikkCol]];
+    cikkCell.style.fontWeight = '500';
+    cikkCell.style.fontSize = '11px';
+    tr.appendChild(cikkCell);
+
+    const nevCell = document.createElement('td');
+    nevCell.textContent = String(row[pickingState.headers[nevCol]]).substring(0, 25);
+    nevCell.style.fontSize = '11px';
+    tr.appendChild(nevCell);
+
+    const szedendoCell = document.createElement('td');
+    szedendoCell.style.textAlign = 'center';
+    szedendoCell.style.fontWeight = 'bold';
+    szedendoCell.style.backgroundColor = '#fff8dc';
+    szedendoCell.textContent = szedendo;
+    tr.appendChild(szedendoCell);
+
+    const szedettCell = document.createElement('td');
+    szedettCell.style.textAlign = 'center';
+    szedettCell.style.fontWeight = 'bold';
+    const cikk = String(row[pickingState.headers[cikkCol]]).trim();
+    const szedett = pickingState.picked[cikk] || 0;
+    szedettCell.textContent = szedett;
+    
+    if (szedett > 0) {
+      szedettCell.style.backgroundColor = '#c8e6c9';
+    }
+    
+    // Ellenőrizzük, hogy ez a tétel kész-e
+    if (szedett !== parseInt(szedendo)) {
+      allComplete = false;
+    }
+    
+    tr.appendChild(szedettCell);
+    body.appendChild(tr);
+  });
+
+  // Ha minden tétel szedve van, mutassuk a "Üzlet kész" gombat
+  document.getElementById('completeStoreBtn').style.display = allComplete && body.children.length > 0 ? 'block' : 'none';
+}
+
+function completeStore() {
+  if (!pickingState.selectedStore) return;
+
+  // Frissítsük az Excel adatokat
+  const storeCol = pickingState.selectedStoreCol;
+  const cikkCol = pickingState.headers.findIndex(h => h.toLowerCase().includes('cikk'));
+
+  pickingState.data.forEach(row => {
+    const cikk = String(row[pickingState.headers[cikkCol]]).trim();
+    if (pickingState.picked[cikk]) {
+      row[pickingState.headers[storeCol]] = pickingState.picked[cikk];
+    }
+  });
+
+  // Üzlet megjelölése befejezettként
+  if (!pickingState.completedStores) {
+    pickingState.completedStores = new Set();
+  }
+  pickingState.completedStores.add(pickingState.selectedStore);
+
+  alert(`✓ ${pickingState.selectedStore} szedés befejezve!`);
+
+  // Vissza az üzlet listához
+  backToStoreSelect();
+
+  // Ha 7 üzlet kész, exportáljunk
+  if (pickingState.completedStores.size >= 7) {
+    setTimeout(() => {
+      exportAndShare();
+    }, 500);
+  }
+}
+
+function exportAndShare() {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([]);
+  
+  // Header sorok
+  const headers = pickingState.headers;
+  const dataRows = [headers];
+  
+  pickingState.data.forEach(row => {
+    dataRows.push(headers.map(h => row[h]));
+  });
+
+  const ws2 = XLSX.utils.aoa_to_sheet(dataRows);
+  XLSX.utils.book_append_sheet(wb, ws2, 'Szedés');
+
+  const today = new Date();
+  const dateStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+  const filename = `Szedesi_lista_${dateStr}.xlsx`;
+
+  XLSX.writeFile(wb, filename);
+
+  // Viber üzenet (manual - megjelenítünk egy üzenetet)
+  setTimeout(() => {
+    alert(`📤 Fájl: ${filename}\n\n💬 Küldd meg a szedési listát Viberen vagy e-mailben!\n\n✓ Szedés befejezve!`);
+  }, 500);
+}
+
+function backToStoreSelect() {
+  document.getElementById('storeSelection').style.display = 'block';
+  document.getElementById('pickingArea').classList.remove('active');
+  document.getElementById('barcodeInput').value = '';
+}
+
+function exitPicking() {
+  document.getElementById('pickingMode').classList.remove('active');
+  document.getElementById('storeSelection').style.display = 'block';
+  document.getElementById('pickingArea').classList.remove('active');
+  pickingState.selectedStore = null;
+  updateStatus();
+}
+
+function updateStatus() {
+  if (!pickingState.completedStores) {
+    pickingState.completedStores = new Set();
+  }
+  
+  const completedCount = pickingState.completedStores.size;
+  const statusBar = document.getElementById('statusBar');
+  statusBar.textContent = `Üzletek: ${completedCount} / 7 kész`;
+  
+  if (completedCount > 0) {
+    statusBar.classList.add('done');
+  }
+  
+  updateFloatingBtn();
+}
+
+function updateFloatingBtn() {
+  const fab = document.getElementById('floatingBtn');
+  const qtySection = document.getElementById('qtySection');
+  
+  // Ha a darabszám input aktív, mutassuk az elfogadás gombot
+  if (qtySection.classList.contains('active')) {
+    fab.textContent = '✓';
+    fab.classList.remove('hidden');
+    fab.title = 'Darabszám elfogadása';
+  } else if (pickingState.selectedStore) {
+    // Ha üzlet van kiválasztva, mutassuk a kamera gombot
+    fab.textContent = cameraActive ? '⏹' : '📷';
+    fab.classList.remove('hidden');
+    fab.title = cameraActive ? 'Kamera leállítása' : 'Kamera indítása';
+  } else {
+    fab.classList.add('hidden');
+  }
+}
+
+function handleFloatingBtn() {
+  const qtySection = document.getElementById('qtySection');
+  
+  // Ha darabszám input aktív, elfogadjuk
+  if (qtySection.classList.contains('active')) {
+    submitQty();
+  } else {
+    // Különben kamera kezelés
+    toggleCamera();
+  }
+}
+</script>
+
+</body>
+</html>
